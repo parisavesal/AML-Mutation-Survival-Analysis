@@ -9,9 +9,29 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
       - name: Parse analysis source
         run: Rscript -e 'invisible(parse(file="analysis.R"))'
+      - name: Install dependencies
+        run: Rscript -e 'install.packages(c("BiocManager","survival","ggfortify","ggplot2")); BiocManager::install("maftools", ask=FALSE, update=FALSE)'
+      - name: Execute bundled AML analysis
+        run: Rscript analysis.R
+      - name: Validate survival outputs
+        run: |
+          Rscript -e 'd <- read.csv("Week3_R_outputs/08_survival_data_clean.csv"); stopifnot(nrow(d)>0, all(d$event %in% c(0,1)), all(d$days_to_last_followup >= 0)); f <- read.csv("Week3_R_outputs/15_Cox_FLT3_results.csv"); stopifnot(nrow(f)==1, all(is.finite(f$hazard_ratio)), all(f$hazard_ratio>0), all(f$p_value>=0 & f$p_value<=1), all(f$CI95_low<=f$hazard_ratio & f$hazard_ratio<=f$CI95_high)); stopifnot(file.exists("Week3_R_outputs/17_session_info.txt"))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aml-aggregate-results
+          path: |
+            Week3_R_outputs/09_KM_overall.pdf
+            Week3_R_outputs/10_KM_FAB.pdf
+            Week3_R_outputs/11_Cox_FAB_results.csv
+            Week3_R_outputs/14_KM_FLT3.pdf
+            Week3_R_outputs/15_Cox_FLT3_results.csv
+            Week3_R_outputs/16_FLT3_interpretation.txt
+            Week3_R_outputs/17_session_info.txt
