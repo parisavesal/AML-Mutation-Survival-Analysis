@@ -130,6 +130,10 @@ writeLines(c(paste('FAB reference:', ref_fab),
            file.path(out, '12_FAB_model_interpretation.txt'))
 
 # 2.2 FLT3 mutation status, based on presence of FLT3 in the mutation table.
+covered_ids <- unique(as.character(mut$Tumor_Sample_Barcode))
+cat('Clinical records excluded without observed mutation calls:', sum(!dat$Tumor_Sample_Barcode %in% covered_ids), '\n')
+dat <- dat[dat$Tumor_Sample_Barcode %in% covered_ids, , drop = FALSE]
+stopifnot(nrow(dat) > 0)
 flt3_ids <- unique(as.character(mut$Tumor_Sample_Barcode[mut$Hugo_Symbol == 'FLT3']))
 dat$FLT3_status <- factor(ifelse(as.character(dat$Tumor_Sample_Barcode) %in% flt3_ids,
                                  'Mutated', 'Not_mutated'),
@@ -159,5 +163,6 @@ writeLines(c('FLT3 mutation status, defined by any FLT3 variant call in the MAF'
              capture.output(print(survival::cox.zph(cox_flt3)))),
            file.path(out, '16_FLT3_interpretation.txt'))
 
+writeLines(capture.output(sessionInfo()), file.path(out, '17_session_info.txt'))
 cat('\nDONE! Files saved in: ', normalizePath(out), '\n', sep = '')
 cat('Interpretation caution: associations are not proof of causation; Cox PH is an assumption.\n')
